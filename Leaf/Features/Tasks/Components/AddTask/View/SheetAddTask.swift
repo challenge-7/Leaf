@@ -112,6 +112,9 @@ struct SheetAddTask: View {
             && editor.canSave
             && !isDeleting
             && (scheduleMode != .weekly || !editor.repeatDays.isEmpty)
+            && editor.roomID != nil
+            && !editor.isLoadingRooms
+            && editor.roomsError == nil
     }
 
     /// The form, the toolbar and the alerts.
@@ -140,6 +143,7 @@ struct SheetAddTask: View {
                 }
 
                 iconSection
+                roomSection
                 schedulingSection
 
                 if let error = editor.saveError {
@@ -174,6 +178,10 @@ struct SheetAddTask: View {
             }
             .interactiveDismissDisabled(editor.isSaving)
         }
+        .task {
+            await editor.loadRooms()
+        }
+
     }
 
     // MARK: - Task icons
@@ -201,6 +209,41 @@ struct SheetAddTask: View {
             sectionTitle("Ícone da Tarefa")
         }
     }
+    
+    
+    /// Displays the household rooms available for the task.
+    ///
+    /// Shows a loading indicator or an error message when rooms
+    /// cannot be retrieved from CloudKit.
+    private var roomSection: some View {
+        Section {
+            if editor.isLoadingRooms {
+                ProgressView("Carregando cômodos...")
+            } else if let error = editor.roomsError {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(error.leafMessage)
+                        .foregroundStyle(.red)
+
+                    Button("Tentar novamente") {
+                        Task {
+                            await editor.loadRooms()
+                        }
+                    }
+                }
+            } else {
+                Picker("Cômodo", selection: $editor.roomID) {
+                    ForEach(editor.rooms) { room in
+                        Text(room.name)
+                            .tag(Optional(room.id))
+                    }
+                }
+                .font(AppFont.body)
+            }
+        } header: {
+            sectionTitle("Cômodo")
+        }
+    }
+
 
     private func iconButton(_ choice: TaskIconChoice) -> some View {
         let isSelected = TaskIconChoice.matching(editor.iconKey) == choice
@@ -437,6 +480,8 @@ struct SheetsToolbar: ToolbarContent {
     /// Whether the confirm button is disabled.
     var isConfirmDisabled: Bool = false
     var isSaving = false
+    /// The accessibility label of the confirmation button.
+    var confirmAccessibilityLabel = "Salvar tarefa"
 
     /// The close and confirm buttons.
     var body: some ToolbarContent {
@@ -455,7 +500,7 @@ struct SheetsToolbar: ToolbarContent {
                 ProgressView()
                     .controlSize(.small)
                     .frame(width: 44, height: 44)
-                    .accessibilityLabel("Salvando tarefa")
+                    .accessibilityLabel("Salvando")
             } else {
                 Button(role: .confirm) {
                     onConfirm()
@@ -463,7 +508,7 @@ struct SheetsToolbar: ToolbarContent {
                 .buttonStyle(.glassProminent)
                 .tint(Color("AccentColor"))
                 .disabled(isConfirmDisabled)
-                .accessibilityLabel("Salvar tarefa")
+                .accessibilityLabel(confirmAccessibilityLabel)
             }
         }
     }

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CloudKit
 
 /// A day of the week, used to repeat a task.
 enum WeekDay: String {
@@ -35,4 +36,7 @@ struct ChoreDraft {
     let scheduledDate: Date?
     /// The days of the week on which the task repeats. Empty for a task that does not repeat.
     let repeatDays: Set<WeekDay>
+    /// The CloudKit record ID of the room assigned to the task, or `nil` if no room is assigned.
+    var roomID: CKRecord.ID? = nil
+
 }

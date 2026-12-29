@@ -20,7 +20,16 @@ final class TaskEditorViewModel {
     var scheduledDate: Date?
     /// The weekdays on which the task repeats.
     var repeatDays: Set<WeekDay>
-
+    /// The record ID of the room selected for the task.
+    var roomID: CKRecord.ID?
+    
+    
+    /// The rooms available in the current household.
+    private(set) var rooms: [Room] = []
+    /// Whether the household rooms are being loaded.
+    private(set) var isLoadingRooms = false
+    /// The error of the last room-loading operation, if it failed.
+    private(set) var roomsError: (any Error)?
     /// Whether a save is in progress.
     private(set) var isSaving = false
     /// The error of the last save, if it failed.
@@ -31,6 +40,9 @@ final class TaskEditorViewModel {
     private let repository: any TaskRepositoryProtocol
     /// The task being edited, or `nil` when creating a task.
     private let taskID: CKRecord.ID?
+    /// The repository used to manage household rooms.
+    private let roomRepository = CloudKitRoomRepository()
+
 
     /// Creates an editor for a new task, or for an existing one.
     ///
@@ -58,7 +70,58 @@ final class TaskEditorViewModel {
 
         let storedDays = task?["repeatDays"] as? [String] ?? []
         repeatDays = Set(storedDays.compactMap(WeekDay.init(rawValue:)))
+        
+        let roomReference = task?["room"] as? CKRecord.Reference
+        roomID = roomReference?.recordID
+
     }
+    
+    /// Loads the household rooms and ensures the default room exists.
+    ///
+    /// Selects the default room when the task has no valid room association.
+    ///
+    /// - Parameter context: The CloudKit database and zone of the household.
+    func loadRooms(in context: HouseholdContext) async {
+        isLoadingRooms = true
+        roomsError = nil
+
+        defer {
+            isLoadingRooms = false
+        }
+
+        do {
+            let defaultRoom = try await roomRepository.getOrCreateDefaultRoom(
+                in: context
+            )
+
+            let loadedRooms = try await roomRepository.listRooms(
+                in: context
+            )
+
+            rooms = loadedRooms
+
+            if roomID == nil || !loadedRooms.contains(where: { $0.id == roomID }) {
+                roomID = defaultRoom.id
+            }
+
+        } catch {
+            roomsError = error
+        }
+    }
+    
+    /// Loads rooms from the household of the signed-in user.
+    ///
+    /// Resolves the household context before loading its rooms.
+    func loadRooms() async {
+        do {
+            let context = try await CloudKitTaskRepository().householdContext()
+            await loadRooms(in: context)
+        } catch {
+            roomsError = error
+        }
+    }
+
+
 
     /// The reason why the title can't be saved, or `nil` if it is valid.
     ///
@@ -91,7 +154,8 @@ final class TaskEditorViewModel {
             title: TaskTitleValidator.normalized(title),
             iconKey: iconKey.trimmingCharacters(in: .whitespacesAndNewlines),
             scheduledDate: scheduledDate,
-            repeatDays: repeatDays
+            repeatDays: repeatDays,
+            roomID: roomID
         )
 
         do {

@@ -163,7 +163,33 @@ private struct ManagementContentView: View {
                 .sheet(isPresented: $showsEditProfile) {
                     EditProfileView(members: members)
                 }
+                
+                NavigationLink {
+                    RoomManagementView(context: session.context)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "door.left.hand.open")
+                            .font(.title3)
+                            .foregroundStyle(.accent)
 
+                        Text("Gerenciar cômodos")
+                            .font(AppFont.body)
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                    .background(
+                        Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 16)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                
                 reportsSection
             }
             .padding()

@@ -155,8 +155,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return record
     }
     
+    
     /// Copies the editable draft fields into the task record in memory.
-    /// A `nil` scheduled date clears any date already stored on the record.
+    ///
+    /// A `nil` scheduled date clears any previously stored date.
+    /// When a room ID is provided, the task is associated with that room.
+    /// A missing room ID leaves the existing room reference unchanged.
+
     private func apply(_ draft: ChoreDraft, to record: CKRecord) {
         record["title"] = draft.title
         record["iconKey"] = draft.iconKey
@@ -167,6 +172,14 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         } else {
             record["scheduledDate"] = nil
         }
+        
+        if let roomID = draft.roomID {
+            record["room"] = CKRecord.Reference(
+                recordID: roomID,
+                action: .none
+            )
+        }
+
     }
     
     /// Lists every task of the household.

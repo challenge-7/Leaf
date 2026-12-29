@@ -70,9 +70,11 @@ struct HouseholdTasksScreen: View {
                     ProgressView("Carregando residência…")
                 }
             }
+            
             .task(id: setupID) {
                 await loadSession()
             }
+
             .onReceive(
                 NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
             ) { _ in
