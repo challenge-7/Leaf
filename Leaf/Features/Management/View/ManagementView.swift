@@ -121,6 +121,9 @@ private struct ManagementContentView: View {
     @State private var showsRemovalError = false
     @State private var showsEditProfile = false
     @State private var refreshID = UUID()
+    @State private var chartPage: Int? = 0
+    /// The history of the last weeks, or `nil` if it has not loaded.
+    @State private var insights: CompletionInsights?
 
     /// Creates the screen for a loaded session.
     init(session: ManagementSession, isSelected: Bool) {
@@ -164,7 +167,7 @@ private struct ManagementContentView: View {
                     EditProfileView(members: members)
                 }
 
-                reportsSection
+                chartsCarousel
             }
             .padding()
         }
@@ -231,6 +234,87 @@ private struct ManagementContentView: View {
         }
     }
 
+    /// The charts in two groups. The picker or a sideways swipe changes the group.
+    private var chartsCarousel: some View {
+        VStack(spacing: 16) {
+            Picker("Período dos gráficos", selection: chartPageBinding) {
+                Text("Esta semana").tag(0)
+                Text("Histórico").tag(1)
+            }
+            .pickerStyle(.segmented)
+
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    weekCharts
+                        .containerRelativeFrame(.horizontal)
+                        .id(0)
+
+                    historyCharts
+                        .containerRelativeFrame(.horizontal)
+                        .id(1)
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+            .scrollPosition(id: $chartPage)
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    /// Progress ring, daily bars and who completed the tasks.
+    private var weekCharts: some View {
+        VStack(spacing: 16) {
+            if let weekly = report.report {
+                WeeklyProgressRing(
+                    completed: weekly.byAccountName.values.reduce(0) { $0 + $1.completed },
+                    total: weekly.byAccountName.values.reduce(0) { $0 + $1.total },
+                    color: Color(members.currentResident.color)
+                )
+
+                WeeklyTasksCard(
+                    chart: chart,
+                    color: Color(members.currentResident.color)
+                )
+            }
+
+            if let summary = report.collaboration {
+                CollaborationDonutChart(
+                    summary: summary,
+                    currentResidentID: session.currentResident.id
+                )
+            }
+        }
+    }
+
+    /// Evolution of the last weeks and the most productive days.
+    private var historyCharts: some View {
+        VStack(spacing: 16) {
+            if let insights {
+                WeeklyEvolutionChart(
+                    weeks: insights.weeks,
+                    color: Color(members.currentResident.color),
+                    timeZone: session.timeZone
+                )
+
+                WeekdayChart(
+                    weekdays: insights.weekdays,
+                    color: Color(members.currentResident.color)
+                )
+            } else {
+                Text("Histórico indisponível no momento.")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var chartPageBinding: Binding<Int> {
+        Binding(
+            get: { chartPage ?? 0 },
+            set: { page in withAnimation { chartPage = page } }
+        )
+    }
+
     // MARK: - Reports
 
     /// The weekly chart and the progress of each member.
@@ -278,7 +362,14 @@ private struct ManagementContentView: View {
 
         _ = await (membersLoad, reportLoad)
 
+        // If this fails, only the history charts are left out.
+        let history = try? await CompletionInsights.load(
+            context: session.context,
+            timeZone: session.timeZone
+        )
+
         guard !Task.isCancelled else { return }
+        insights = history
 
         report.updateResidents(members.members)
 

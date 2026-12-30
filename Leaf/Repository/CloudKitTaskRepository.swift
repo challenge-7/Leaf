@@ -584,6 +584,30 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: tasks, failureCount: failureCount)
     }
     
+    func completionCounts(during interval: DateInterval) async throws -> [CKRecord.ID: Int] {
+        let household = try await readHousehold()
+
+        let query = CKQuery(
+            recordType: "Completion",
+            predicate: NSPredicate(
+                format: "completedAt >= %@ AND completedAt < %@",
+                interval.start as NSDate,
+                interval.end as NSDate
+            )
+        )
+        let result = try await fetchRecords(
+            matching: query,
+            in: household.zoneID,
+            database: household.database,
+            desiredKeys: ["completedAt"]
+        )
+
+        return result.records.reduce(into: [:]) { counts, completion in
+            guard let creator = completion.creatorUserRecordID else { return }
+            counts[creator, default: 0] += 1
+        }
+    }
+    
     /// Fetches all pages of a query and collects the records that load successfully.
     ///
     /// - Parameters:

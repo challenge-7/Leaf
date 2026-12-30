@@ -41,6 +41,7 @@ final class ManagementReportViewModel {
     private let currentAccountID: CKRecord.ID
     private let timeZone: TimeZone
     private var latestLoadID: UUID?
+    private var completionCounts: [CKRecord.ID: Int]?
 
     /// Creates a view model for a household.
     ///
@@ -65,6 +66,12 @@ final class ManagementReportViewModel {
     var dailyProgress: [DailyTaskProgress] {
         report?.days ?? []
     }
+    
+    /// Who completed the tasks of the week, or `nil` if it could not be loaded.
+    var collaboration: CollaborationSummary? {
+        completionCounts.map { CollaborationLinker.link(residents: residents, counts: $0) }
+    }
+
 
     /// The progress of each resident. A resident without tasks has zero progress.
     var residentProgress: [ResidentWeeklyProgress] {
@@ -99,6 +106,7 @@ final class ManagementReportViewModel {
 
         if !calendar.isDate(day, equalTo: selectedDay, toGranularity: .weekOfYear) {
             report = nil
+            completionCounts = nil
         }
 
         selectedDay = day
@@ -115,9 +123,23 @@ final class ManagementReportViewModel {
             )
 
             guard latestLoadID == loadID else { return }
+            var counts: [CKRecord.ID: Int]?
+            if let week = calendar.dateInterval(of: .weekOfYear, for: day) {
+                // Se falhar, só a rosca some; o resto do relatório continua.
+                let raw = try? await repository.completionCounts(during: week)
+                // O CloudKit identifica o usuário atual por um nome padrão.
+                counts = raw.map { raw in
+                    raw.reduce(into: [:]) { merged, entry in
+                        let id = entry.key.recordName == CKCurrentUserDefaultName ? currentAccountID : entry.key
+                        merged[id, default: 0] += entry.value
+                    }
+                }
+            }
+
+            guard latestLoadID == loadID else { return }
             try Task.checkCancellation()
             report = result
-        } catch {
+            completionCounts = counts        } catch {
             if latestLoadID == loadID && !Task.isCancelled {
                 loadError = error
             }
