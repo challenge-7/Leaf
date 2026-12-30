@@ -160,6 +160,9 @@ protocol TaskRepositoryProtocol {
     
     /// Builds the weekly report of tasks and completions for the ISO week that contains `selectedDay`.
     func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport
+    
+    /// Completions in the interval, keyed by the account that created each `Completion`.
+    func completionCounts(during interval: DateInterval) async throws -> [CKRecord.ID: Int]
 }
 
 extension TaskRepositoryProtocol {

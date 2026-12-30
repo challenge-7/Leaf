@@ -34,6 +34,8 @@ final class FakeTaskRepository: TaskRepositoryProtocol {
 
     var pendingResult: (tasks: [CKRecord], failureCount: Int) = ([], 0)
     var completedResult: (tasks: [CKRecord], failureCount: Int) = ([], 0)
+    
+    var completionCountsResult: [CKRecord.ID: Int] = [:]
 
     @discardableResult
     func createTask(_ draft: ChoreDraft) async throws -> CKRecord {
@@ -116,6 +118,11 @@ final class FakeTaskRepository: TaskRepositoryProtocol {
 
     func householdContext() async throws -> HouseholdContext {
         throw CloudKitError.cannotFindHousehold
+    }
+    
+    func completionCounts(during interval: DateInterval) async throws -> [CKRecord.ID: Int] {
+        if let listError { throw listError }
+        return completionCountsResult
     }
 }
 
