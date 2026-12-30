@@ -40,7 +40,7 @@ struct WeeklyTasksCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+        .reportCardBackground()
     }
 
     /// The message shown when the week has no tasks.

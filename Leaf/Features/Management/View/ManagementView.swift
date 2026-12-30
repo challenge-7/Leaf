@@ -124,6 +124,9 @@ private struct ManagementContentView: View {
     @State private var chartPage: Int? = 0
     /// The history of the last weeks, or `nil` if it has not loaded.
     @State private var insights: CompletionInsights?
+    /// The PDF waiting to be shared.
+    @State private var exportedReport: ExportedReport?
+    @State private var showsExportError = false
 
     /// Creates the screen for a loaded session.
     init(session: ManagementSession, isSelected: Bool) {
@@ -172,6 +175,18 @@ private struct ManagementContentView: View {
             .padding()
         }
         .scrollIndicators(.hidden)
+        .toolbar {
+            Button("Exportar relatório", systemImage: "square.and.arrow.up") {
+                exportReport()
+            }
+            .disabled(report.report == nil)
+        }
+        .sheet(item: $exportedReport) { file in
+            ShareReportSheet(report: file)
+        }
+        .alert("Não foi possível exportar o relatório.", isPresented: $showsExportError) {
+            Button("OK", role: .cancel) {}
+        }
         .refreshable {
             await reloadAll()
         }
@@ -313,6 +328,37 @@ private struct ManagementContentView: View {
             get: { chartPage ?? 0 },
             set: { page in withAnimation { chartPage = page } }
         )
+    }
+
+    // MARK: - Export
+
+    /// Builds the PDF with this week's charts and, when loaded, the history.
+    private func exportReport() {
+        let date = Date.FormatStyle(
+            date: .numeric,
+            time: .omitted,
+            locale: Locale(identifier: "pt_BR"),
+            timeZone: session.timeZone
+        )
+        let subtitle = "Gerado em \(Date.now.formatted(date))"
+
+        var pages = [
+            AnyView(ReportPage(title: "\(session.household.name) · Esta semana", subtitle: subtitle) {
+                weekCharts
+            })
+        ]
+
+        if insights != nil {
+            pages.append(AnyView(ReportPage(title: "\(session.household.name) · Histórico", subtitle: subtitle) {
+                historyCharts
+            }))
+        }
+
+        do {
+            exportedReport = ExportedReport(url: try ReportPDF.make(pages: pages))
+        } catch {
+            showsExportError = true
+        }
     }
 
     // MARK: - Reports

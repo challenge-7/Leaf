@@ -100,7 +100,7 @@ private struct InsightCard<Content: View>: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+        .reportCardBackground()
     }
 }
 

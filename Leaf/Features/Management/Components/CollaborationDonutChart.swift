@@ -80,7 +80,7 @@ struct CollaborationDonutChart: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+        .reportCardBackground()
     }
 
     private var chart: some View {
